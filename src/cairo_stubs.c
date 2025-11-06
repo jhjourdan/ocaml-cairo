@@ -1082,7 +1082,7 @@ CAMLexport value caml_cairo_scaled_font_get_type(value vff)
 /* Ft : TrueType fonts
 ***********************************************************************/
 
-#if CAIRO_HAS_FT_FONT && CAIRO_HAS_FC_FONT
+#if CAIRO_HAS_FT_FONT
 #include <cairo-ft.h>
 
 CAMLexport value caml_cairo_Ft_init_FreeType(value unit)
@@ -1132,6 +1132,8 @@ CAMLexport value caml_cairo_ft_create_for_ft_face(
   CAMLreturn(vff);
 }
 
+#if CAIRO_HAS_FC_FONT
+
 CAMLexport value caml_cairo_ft_create_for_pattern(
   value voptions, value vpattern)
 {
@@ -1169,6 +1171,12 @@ CAMLexport value caml_cairo_ft_create_for_pattern(
   FcPatternDestroy(p2);
   CAMLreturn(vff);
 }
+
+#else
+
+UNAVAILABLE2(cairo_ft_create_for_pattern)
+
+#endif
 
 CAMLexport value caml_cairo_ft_scaled_font_lock_face(value vsf)
 {
@@ -1228,15 +1236,15 @@ CAMLexport value caml_cairo_ft_synthesize_unset(
 
 #else
 
-UNAVAILABLE1(Ft_init_FreeType)
-UNAVAILABLE2(caml_Ft_new_face)
-UNAVAILABLE3(caml_cairo_ft_create_for_ft_face)
-UNAVAILABLE2(caml_cairo_ft_create_for_pattern)
-UNAVAILABLE1(caml_cairo_ft_scaled_font_lock_face)
-UNAVAILABLE1(caml_cairo_ft_scaled_font_unlock_face)
-UNAVAILABLE1(caml_cairo_ft_synthesize_get)
-UNAVAILABLE3(caml_cairo_ft_synthesize_set)
-UNAVAILABLE3(caml_cairo_ft_synthesize_unset)
+UNAVAILABLE1(cairo_Ft_init_FreeType)
+UNAVAILABLE2(cairo_Ft_new_face)
+UNAVAILABLE3(cairo_ft_create_for_ft_face)
+UNAVAILABLE2(cairo_ft_create_for_pattern)
+UNAVAILABLE1(cairo_ft_scaled_font_lock_face)
+UNAVAILABLE1(cairo_ft_scaled_font_unlock_face)
+UNAVAILABLE1(cairo_ft_synthesize_get)
+UNAVAILABLE3(cairo_ft_synthesize_set)
+UNAVAILABLE3(cairo_ft_synthesize_unset)
 
 #endif
 
@@ -1613,13 +1621,13 @@ SURFACE_CREATE_DATA(data8)
 SURFACE_CREATE_DATA(data32)
 #undef b
 
-#define SURFACE_GET_DATA(type, num_dims, dims ...)                      \
+#define SURFACE_GET_DATA(type, num_dims, ...)                           \
   CAMLexport value caml_cairo_image_surface_get_##type(value vsurf)     \
   {                                                                     \
     CAMLparam1(vsurf);                                                  \
     CAMLlocal1(vb);                                                     \
     unsigned char* data = cairo_image_surface_get_data(SURFACE_VAL(vsurf)); \
-    intnat dim[num_dims] = {dims};                                      \
+    intnat dim[num_dims] = {__VA_ARGS__};                               \
     struct caml_ba_proxy * proxy = (struct caml_ba_proxy *)             \
       cairo_surface_get_user_data(SURFACE_VAL(vsurf), &image_bigarray_key); \
                                                                         \

@@ -10,12 +10,16 @@ let default_cairo c =
   (* In case pkg-config fails *)
   let sys = C.ocaml_config_var_exn c "system" in
   if sys = "msvc" || sys = "win64" then
+    let () = prerr_endline "Warning: You may need to add the location of \
+      GTK installation (for example, C:\\gtk\\bin) to environment variable \
+      PATH." in
     { P.cflags = ["-I"; "C:\\gtk\\include\\cairo";
-                  "-I"; "C:\\gtk\\include\\freetype2"];
-      libs = ["/LC:\\gtk\\lib"; "cairo.lib"] }
+                  "-I"; "C:\\gtk\\include\\freetype2";
+                  "-I"; "C:\\gtk\\include\\freetype2\\freetype"];
+      libs = ["-LC:\\gtk\\lib"; "cairo.lib"] }
   else { P.cflags = ["-I/usr/include/cairo"];  libs = ["-lcairo"] }
 
-let c_header_has_ft () =
+let c_header ~has_ft () =
   let fh = open_in "cairo_ocaml.h.p" in
   let buf = Buffer.create 4096 in
   let b = Bytes.create 4096 in
@@ -25,8 +29,12 @@ let c_header_has_ft () =
   done;
   close_in fh;
   let s = Buffer.contents buf in
-  let re = Str.regexp "/\\* *#define *OCAML_CAIRO_HAS_FT .*\\*/" in
-  let s = Str.global_replace re "#define OCAML_CAIRO_HAS_FT 1" s in
+  let s =
+    if has_ft then
+      let re = Str.regexp "/\\* *#define *OCAML_CAIRO_HAS_FT .*\\*/" in
+      Str.global_replace re "#define OCAML_CAIRO_HAS_FT 1" s
+    else s
+  in
   let fh = open_out "cairo_ocaml.h" in
   output_string fh s;
   close_out fh
@@ -70,7 +78,12 @@ let discover_cairo c =
     | C.C_define.Value.Switch b -> b
     | _ -> false in
   let cflags, libs =
-    if has_ft_font && has_fc_font then (
+    c_header ~has_ft:has_ft_font ();
+    if has_ft_font || has_fc_font then (
+      let default_ft_fc_libs =
+        [if has_ft_font then "-lfreetype" else "";
+         if has_fc_font then "-lfontconfig" else ""]
+      in
       match P.get c with
       | Some p ->
          (match P.query p ~package:"fontconfig freetype2" with
@@ -81,11 +94,10 @@ let discover_cairo c =
                if String.length f > 2 && f.[0] = '-' && f.[1] = 'I' then
                  f :: (f ^ "/freetype") :: l
                else f :: l in
-             c_header_has_ft ();
              (List.fold_left freetype [] f.cflags @ cflags,
               f.libs @ libs)
-          | None -> cflags, libs)
-      | None -> cflags, libs
+          | None -> cflags, default_ft_fc_libs @ libs)
+      | None -> cflags, default_ft_fc_libs @ libs
     )
     else cflags, libs in
   write ~cflags ~libs
